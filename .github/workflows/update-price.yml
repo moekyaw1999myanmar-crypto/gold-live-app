@@ -1,1 +1,20 @@
 
+name: Update Gold Price Schedule
+on:
+  schedule:
+    - cron: '30 1,3,5,7,9 * * *'
+  workflow_dispatch:
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and Push
+        run: |
+          RESPONSE=$(curl -s "https://metals-api.com/api/latest?access_key=B29c9924b5689838b3cc90faa6859c4b6d1abcbb242dc36d440cecd0bdfae3e7&base=USD&symbols=XAU")
+          RAW_PRICE=$(echo $RESPONSE | jq -r '.rates.XAU')
+          REAL_PRICE=$(echo "scale=2; 1 / $RAW_PRICE" | bc)
+          TWOD_NUM=$(echo $REAL_PRICE | awk -F. '{p=$1; s=$2; print substr(p, length(p), 1) substr(s, length(s), 1)}')
+
+          curl -X PATCH "https://gold-live2d3d-default-rtdb.asia-southeast1.firebasedatabase.app/live.json" \
+          -d "{\"price\": \"$REAL_PRICE\", \"twod\": \"$TWOD_NUM\"}"
